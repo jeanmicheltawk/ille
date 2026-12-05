@@ -34,8 +34,39 @@ const {
 } = require('./media');
 const { sendMedia } = require('./mediaOptimizer');
 
+// Last-resort guards: a failed async task must never take the whole server
+// down (and lose any form emails still waiting to be sent).
+process.on('unhandledRejection', (reason) => {
+  console.error('[process] unhandled promise rejection:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[process] uncaught exception:', err);
+});
+
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Express 4 does not catch errors thrown by async route handlers. Wrap every
+// handler so a rejected promise is passed to the error middleware (500 JSON)
+// instead of becoming an unhandled rejection.
+function wrapAsync(fn) {
+  if (typeof fn !== 'function' || fn.length === 4) return fn; // leave error handlers alone
+  return function wrapped(req, res, next) {
+    try {
+      const result = fn(req, res, next);
+      if (result && typeof result.catch === 'function') result.catch(next);
+      return result;
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+  const original = app[method].bind(app);
+  app[method] = (path, ...handlers) =>
+    // app.get('setting') with one argument reads an app setting — not a route.
+    handlers.length ? original(path, ...handlers.map(wrapAsync)) : original(path);
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me-in-production';
 
 app.use(cors());
@@ -668,6 +699,20 @@ app.post('/api/applications', applicationUpload, async (req, res) => {
   const data = { ...b };
   delete data.modelId;
 
+  // applications.firstName and applications.email are NOT NULL. If the form was
+  // edited in the admin and these field ids are missing, fall back to the other
+  // submitted values instead of crashing the insert.
+  const applicantName = firstText(
+    data.firstName,
+    data.name,
+    data.fullName,
+    data.clientName,
+  );
+  const applicantEmailValue = firstText(data.email, email.extractEmail(data));
+  if (!applicantName && !applicantEmailValue && !firstText(data.phone, data.instagram)) {
+    return res.status(400).json({ error: 'Please fill in your name and contact details.' });
+  }
+
   for (const file of files) {
     if (file?.fieldname) {
       data[file.fieldname] = await storeFile(query, file);
@@ -680,10 +725,10 @@ app.post('/api/applications', applicationUpload, async (req, res) => {
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
     RETURNING id
   `, [
-    data.firstName || null,
+    applicantName || 'Unknown',
     data.lastName || null,
     data.dateOfBirth || null,
-    data.email || null,
+    applicantEmailValue,
     data.phone || null,
     data.instagram || null,
     data.height ? Number(data.height) : null,
@@ -694,7 +739,11 @@ app.post('/api/applications', applicationUpload, async (req, res) => {
   ]);
   await saveApplicationExtras(rows[0].id, data);
   res.json({ ok: true });
-  email.sendApplicationNotification(data).catch((err) =>
+  email.sendApplicationNotification({
+    ...data,
+    firstName: data.firstName || applicantName,
+    email: data.email || applicantEmailValue,
+  }).catch((err) =>
     console.error('[email] application notification failed:', err),
   );
   const applicantEmail = email.extractEmail(data);
@@ -765,7 +814,7 @@ app.post('/api/bookings', async (req, res) => {
     res.json({ ok: true });
 
     const form = await getSiteForm('book-a-model').catch(() => null);
-    email.sendBookingNotification(data, form?.formFields).catch((err) =>
+    email.sendBookingNotification(data, form?.formFields, clientName).catch((err) =>
       console.error('[email] booking notification failed:', err),
     );
     if (clientEmail) {
