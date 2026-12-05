@@ -437,9 +437,9 @@ function formatSubmissionPairs(data, formFields) {
   return pairs;
 }
 
-async function sendBookingNotification(booking, formFields) {
+async function sendBookingNotification(booking, formFields, displayName) {
   const to = BOOKING_NOTIFY_TO;
-  const name = booking.clientName || booking.company || booking.email || 'Unknown';
+  const name = displayName || booking.clientName || booking.company || booking.email || 'Unknown';
   const subject = `New booking enquiry — ${name}`;
   const pairs = formatSubmissionPairs(booking, formFields);
   const rows = fieldRowsHtml(pairs);
