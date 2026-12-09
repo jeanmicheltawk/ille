@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ModelsService } from '../../core/models.service';
 import { modelStats, ModelStat } from '../../core/model.util';
@@ -28,7 +29,7 @@ import { MediaUrlPipe } from '../../shared/media-url.pipe';
     </div>
 
     <div class="container">
-      <div *ngIf="loading" class="muted">Loading students…</div>
+      <div *ngIf="loading" class="muted">Loading {{ noun }}…</div>
 
       <div class="grid" *ngIf="!loading">
         <button *ngFor="let m of visible; let i = index"
@@ -65,7 +66,7 @@ import { MediaUrlPipe } from '../../shared/media-url.pipe';
         </button>
       </div>
 
-      <p *ngIf="!loading && visible.length === 0" class="muted">No students match this filter.</p>
+      <p *ngIf="!loading && visible.length === 0" class="muted">No {{ noun }} match this filter.</p>
     </div>
   `,
   styles: [`
@@ -267,9 +268,17 @@ export class StudentsCatalogueComponent implements OnInit {
   onlyInTown = false;
   loading = true;
   statsOpenId: string | null = null;
-  readonly heading = STUDENTS_CATEGORY_NAME;
+  // Shared by /models/students and /models/members (route data picks the category).
+  readonly categoryId: string;
+  readonly heading: string;
+  readonly noun: string;
 
-  constructor(private models: ModelsService) {}
+  constructor(private models: ModelsService, route: ActivatedRoute) {
+    const data = route.snapshot.data;
+    this.categoryId = data['categoryId'] || STUDENTS_CATEGORY_ID;
+    this.heading = data['heading'] || STUDENTS_CATEGORY_NAME;
+    this.noun = data['noun'] || 'students';
+  }
 
   async ngOnInit() {
     await this.load();
@@ -277,7 +286,7 @@ export class StudentsCatalogueComponent implements OnInit {
 
   async load() {
     this.loading = true;
-    this.all = await this.models.list({ category: STUDENTS_CATEGORY_ID });
+    this.all = await this.models.list({ category: this.categoryId });
     this.applyFilter();
     this.loading = false;
   }

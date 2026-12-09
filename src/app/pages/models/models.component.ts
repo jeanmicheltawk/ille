@@ -3,14 +3,17 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ModelsService } from '../../core/models.service';
 import { CategoriesService } from '../../core/categories.service';
-import { isStudentModel, modelStats, ModelStat, normalizeModelCategory } from '../../core/model.util';
+import { isMemberModel, isStudentModel, modelStats, ModelStat, normalizeModelCategory } from '../../core/model.util';
 import { Model, ModelCategory, ModelsBranch } from '../../core/models.types';
 import { MediaUrlPipe } from '../../shared/media-url.pipe';
 import {
   isBranchCategory,
   isBranchTab,
+  isMembersCategory,
   isStudentsCategory,
+  MEMBERS_CATEGORY_ID,
   modelsCategoryLink,
+  modelsMembersLink,
   modelsDivisionLink,
   setModelsBranch,
 } from '../../core/models-branch.util';
@@ -260,6 +263,8 @@ export class ModelsComponent implements OnInit {
   onlyInTown = false;
   loading = true;
   private categoriesWithModels = new Set<string>();
+  /** True when any published member exists (either division) — shows the Members tab. */
+  private hasMembers = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -299,7 +304,9 @@ export class ModelsComponent implements OnInit {
           : this.categories.filter((c) => !isStudentsCategory(c.id));
 
     return base.filter(
-      (c) => isBranchCategory(c.id) || this.categoriesWithModels.has(c.id),
+      (c) =>
+        isBranchCategory(c.id) ||
+        (isMembersCategory(c.id) ? this.hasMembers : this.categoriesWithModels.has(c.id)),
     );
   }
 
@@ -307,6 +314,9 @@ export class ModelsComponent implements OnInit {
     if (!this.branch) return ['/models'];
     if (isBranchCategory(c.id)) {
       return modelsDivisionLink(c.id as ModelsBranch);
+    }
+    if (isMembersCategory(c.id)) {
+      return modelsMembersLink();
     }
     return modelsCategoryLink(this.branch, c.id);
   }
@@ -335,8 +345,19 @@ export class ModelsComponent implements OnInit {
       return;
     }
 
-    const branchModels = (await this.models.list({ branch: this.branch }))
-      .filter((m) => !isStudentModel(m));
+    if (isMembersCategory(this.subCategory)) {
+      // Members live on one mixed page: /models/members.
+      this.loading = false;
+      await this.router.navigate(modelsMembersLink(), { replaceUrl: true });
+      return;
+    }
+
+    const [branchList, members] = await Promise.all([
+      this.models.list({ branch: this.branch }),
+      this.models.list({ category: MEMBERS_CATEGORY_ID }),
+    ]);
+    this.hasMembers = members.length > 0;
+    const branchModels = branchList.filter((m) => !isStudentModel(m) && !isMemberModel(m));
 
     this.categoriesWithModels = new Set(
       branchModels.map((m) => normalizeModelCategory(m)).filter(Boolean),

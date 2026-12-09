@@ -66,6 +66,11 @@ export function isStudentModel(model: Pick<Model, 'category'>): boolean {
   return normalizeModelCategory(model) === 'students';
 }
 
+/** Members belong only on /models/members, not on Women/Men pages. */
+export function isMemberModel(model: Pick<Model, 'category'>): boolean {
+  return normalizeModelCategory(model) === 'members';
+}
+
 export function normalizeModelBranch(model: Pick<Model, 'branch' | 'category'>): ModelsBranch {
   if (model.branch === 'men' || model.branch === 'women') return model.branch;
   if (model.category === 'men') return 'men';
