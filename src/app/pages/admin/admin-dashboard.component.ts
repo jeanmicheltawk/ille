@@ -64,7 +64,10 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
       <section *ngIf="tab==='models'">
         <div class="models-head">
           <h3>Models ({{ models.length }})</h3>
-          <button type="button" class="btn" (click)="openAddModel()">Add a model</button>
+          <div class="models-head__actions">
+            <button type="button" class="btn" (click)="openAddModel()">Add a model</button>
+            <button type="button" class="btn" (click)="openAddMember()">Add member</button>
+          </div>
         </div>
 
         <table class="tbl">
@@ -240,7 +243,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
       <div class="model-modal-backdrop" *ngIf="modelModalOpen" (click)="closeModelModal()">
         <form class="model-modal" role="dialog" aria-modal="true" (ngSubmit)="save()" (click)="$event.stopPropagation()">
           <div class="model-modal__head">
-            <h3>{{ editing.id ? 'Edit model' : 'Add a model' }}</h3>
+            <h3>{{ memberMode ? 'Add member' : (editing.id ? 'Edit model' : 'Add a model') }}</h3>
             <button type="button" class="model-modal__close" (click)="closeModelModal()" aria-label="Close">×</button>
           </div>
 
@@ -259,7 +262,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
               </select>
               <p class="field-error" *ngIf="fieldErrors['branch']">{{ fieldErrors['branch'] }}</p>
             </div>
-            <div class="field" [class.field--invalid]="fieldErrors['category']">
+            <div class="field" *ngIf="!memberMode" [class.field--invalid]="fieldErrors['category']">
               <label>Category</label>
               <select name="category" [(ngModel)]="editing.category">
                 <option value="">Main roster</option>
@@ -269,6 +272,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
               </select>
               <p class="field-error" *ngIf="fieldErrors['category']">{{ fieldErrors['category'] }}</p>
             </div>
+            <ng-container *ngIf="!memberMode">
             <div class="field"><label>City</label><input name="city" [(ngModel)]="editing.city" /></div>
             <div class="field">
               <label>Profile type</label>
@@ -277,10 +281,11 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
                 <option value="twins">Twins (one profile)</option>
               </select>
             </div>
+            </ng-container>
           </div>
 
           <!-- SINGLE MODEL measurements -->
-          <ng-container *ngIf="!editing.isTwin">
+          <ng-container *ngIf="!memberMode && !editing.isTwin">
             <p class="section-label">Measurements</p>
             <div class="grid3">
               <div class="field"><label>Height</label><input type="number" name="height" [(ngModel)]="editing.height" /></div>
@@ -295,7 +300,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
           </ng-container>
 
           <!-- TWINS: two sets of measurements + two Instagram accounts -->
-          <ng-container *ngIf="editing.isTwin">
+          <ng-container *ngIf="!memberMode && editing.isTwin">
             <p class="section-label">Twin 1</p>
             <div class="grid3">
               <div class="field"><label>Name</label><input name="twinName1" [(ngModel)]="editing.twinName1" placeholder="First twin's name" /></div>
@@ -335,6 +340,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
             <p class="field-error" *ngIf="fieldErrors['coverImage']">{{ fieldErrors['coverImage'] }}</p>
           </div>
 
+          <ng-container *ngIf="!memberMode">
           <div class="field">
             <label>Profile gallery images</label>
             <p class="field-hint">Shown on /{{ profileSlug }} in this order, left to right.</p>
@@ -406,11 +412,12 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
               />
             </div>
           </div>
+          </ng-container>
 
           <div class="checks">
-            <label><input type="checkbox" name="oot" [(ngModel)]="editing.outOfTown" /> Out of town</label>
+            <label *ngIf="!memberMode"><input type="checkbox" name="oot" [(ngModel)]="editing.outOfTown" /> Out of town</label>
             <label><input type="checkbox" name="pub" [(ngModel)]="editing.published" /> Published (visible on site)</label>
-            <label *ngIf="!editing.id">
+            <label *ngIf="!editing.id && !memberMode">
               <input type="checkbox" name="notifySubscribers" [(ngModel)]="notifySubscribers" />
               Notify subscribers
             </label>
@@ -419,7 +426,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
           <p class="form-error form-error--actions" *ngIf="formError">{{ formError }}</p>
 
           <div class="editor__actions">
-            <button class="btn" type="submit">{{ editing.id ? 'Save changes' : 'Add model' }}</button>
+            <button class="btn" type="submit">{{ memberMode ? 'Add member' : (editing.id ? 'Save changes' : 'Add model') }}</button>
             <button class="btn btn--ghost" type="button" (click)="closeModelModal()">Cancel</button>
           </div>
         </form>
@@ -496,6 +503,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
       background: rgba(255, 82, 82, 0.08);
     }
 
+    .models-head__actions { display: flex; gap: 10px; flex-wrap: wrap; }
     .models-head {
       display: flex;
       justify-content: space-between;
@@ -780,6 +788,8 @@ export class AdminDashboardComponent implements OnInit {
   configured = false;
   viewingForm: FormRecord | null = null;
   modelModalOpen = false;
+  /** True while the short "Add member" form is open (mandatory fields only). */
+  memberMode = false;
   formError = '';
   fieldErrors: Record<string, string> = {};
   actionMessage = '';
@@ -850,12 +860,36 @@ export class AdminDashboardComponent implements OnInit {
     await this.refreshCategories();
     this.clearFormErrors();
     this.resetEditor();
+    this.memberMode = false;
+    this.modelModalOpen = true;
+  }
+
+  /** The "Members" category, matched by id or by name (created by the admin). */
+  private get membersCategory(): ModelCategory | undefined {
+    return this.categories.find(
+      (c) => c.id === 'members' || c.name.trim().toLowerCase() === 'members',
+    );
+  }
+
+  async openAddMember() {
+    await this.refreshCategories();
+    const members = this.membersCategory;
+    if (!members) {
+      this.setActionMessage('Create a "Members" category in the Categories tab first.', 'error');
+      return;
+    }
+    this.clearFormErrors();
+    this.resetEditor();
+    this.editing.category = members.id;
+    this.notifySubscribers = false;
+    this.memberMode = true;
     this.modelModalOpen = true;
   }
 
   async edit(m: Model) {
     await this.refreshCategories();
     this.clearFormErrors();
+    this.memberMode = false;
     const branch = m.branch ?? (m.category === 'men' ? 'men' : 'women');
     const category = !m.category || m.category === 'men' || m.category === 'women' ? '' : m.category;
     this.editing = { ...m, branch, category, digitals: m.digitals || [], gallery: m.gallery || [] };
@@ -864,6 +898,7 @@ export class AdminDashboardComponent implements OnInit {
 
   closeModelModal() {
     this.modelModalOpen = false;
+    this.memberMode = false;
     this.clearFormErrors();
     this.resetEditor();
   }
@@ -959,7 +994,10 @@ export class AdminDashboardComponent implements OnInit {
     }
 
     const isEdit = !!this.editing.id;
-    const actionLabel = isEdit ? 'save changes to this model' : 'add this model';
+    const isMember = this.memberMode;
+    const actionLabel = isMember
+      ? 'add this member'
+      : isEdit ? 'save changes to this model' : 'add this model';
     if (!confirm(`Are you sure you want to ${actionLabel}?`)) return;
 
     try {
@@ -991,7 +1029,9 @@ export class AdminDashboardComponent implements OnInit {
       }
       this.closeModelModal();
       await this.refresh();
-      const base = isEdit ? 'Model updated successfully.' : 'Model added successfully.';
+      const base = isMember
+        ? 'Member added successfully.'
+        : isEdit ? 'Model updated successfully.' : 'Model added successfully.';
       const note = skippedMedia.length
         ? ` Skipped failed media: ${skippedMedia.join(', ')}.`
         : '';
