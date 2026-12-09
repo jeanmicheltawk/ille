@@ -285,8 +285,8 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
           </div>
 
           <!-- SINGLE MODEL measurements -->
-          <ng-container *ngIf="!memberMode && !editing.isTwin">
-            <p class="section-label">Measurements</p>
+          <ng-container *ngIf="!editing.isTwin">
+            <p class="section-label">Measurements <span class="optional" *ngIf="memberMode">(optional)</span></p>
             <div class="grid3">
               <div class="field"><label>Height</label><input type="number" name="height" [(ngModel)]="editing.height" /></div>
               <div class="field"><label>Bust</label><input type="number" name="bust" [(ngModel)]="editing.bust" /></div>
