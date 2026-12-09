@@ -26,6 +26,13 @@ export const routes: Routes = [
     title: "Students' catalogue — ille",
   },
   {
+    path: 'models/members',
+    loadComponent: () =>
+      import('./pages/models/students-catalogue.component').then((m) => m.StudentsCatalogueComponent),
+    data: { categoryId: 'members', heading: 'Members', noun: 'members' },
+    title: 'Members — ille',
+  },
+  {
     path: 'models/:branch/:category',
     loadComponent: () => import('./pages/models/models.component').then((m) => m.ModelsComponent),
   },
