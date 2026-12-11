@@ -20,8 +20,8 @@ import { ToastService } from '../../shared/toast.service';
       <div class="intro">
         <h2>Model categories</h2>
         <p>
-          Manage divisions (Women, Men), the static <strong>Students' catalogue</strong>, and other
-          sub-categories shown on the site. Assign models to Students' catalogue from the Models tab;
+          Manage divisions (Women, Men), the static <strong>Members</strong> page, and other
+          sub-categories shown on the site. Add members from the Members tab;
           use <strong>Visible on website</strong> below to show or hide that home-page link.
         </p>
       </div>
@@ -66,7 +66,7 @@ import { ToastService } from '../../shared/toast.service';
             <div class="field" [class.field--invalid]="fieldErrors['slug']">
               <label>URL slug
                 <span class="tip" *ngIf="isStudentsCategory(editing.id); else slugTipDefault">
-                  Fixed link: /models/students
+                  Fixed link: /models/members
                 </span>
                 <ng-template #slugTipDefault>
                   <span class="tip">Used in links: /models/men/{{ editing.id || 'slug' }} or /models/women/{{ editing.id || 'slug' }}</span>
@@ -85,9 +85,9 @@ import { ToastService } from '../../shared/toast.service';
             <label class="toggle">
               <input type="checkbox" name="pub" [(ngModel)]="editing.published" />
               <span>
-                <strong>{{ isStudentsCategory(editing.id) ? "Show Students' catalogue on home" : 'Visible on website' }}</strong>
+                <strong>{{ isStudentsCategory(editing.id) ? 'Show Members on home' : 'Visible on website' }}</strong>
                 <em>{{ isStudentsCategory(editing.id)
-                  ? 'Turn off to hide the Students’ catalogue link on the home page without removing student models'
+                  ? 'Turn off to hide the Members link on the home page without removing members'
                   : 'Turn off to hide from navigation without deleting' }}</em>
               </span>
             </label>
@@ -283,7 +283,8 @@ export class AdminCategoriesComponent implements OnInit {
   }
 
   isReserved(id: string): boolean {
-    return isBranchCategory(id) || isStudentsCategory(id);
+    // 'members' is reserved too: it is the public URL of the built-in Members page.
+    return isBranchCategory(id) || isStudentsCategory(id) || id === 'members';
   }
 
   async refresh() {
@@ -362,7 +363,7 @@ export class AdminCategoriesComponent implements OnInit {
 
     if (this.isNew && this.isReserved(id)) {
       this.fieldErrors['slug'] = 'This slug is reserved.';
-      this.error = 'Women, Men, and Students’ catalogue are reserved and cannot be recreated.';
+      this.error = 'Women, Men, and Members are reserved and cannot be recreated.';
       return;
     }
 

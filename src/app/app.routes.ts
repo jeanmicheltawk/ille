@@ -20,18 +20,14 @@ export const routes: Routes = [
     title: 'Models — ille',
   },
   {
-    path: 'models/students',
-    loadComponent: () =>
-      import('./pages/models/students-catalogue.component').then((m) => m.StudentsCatalogueComponent),
-    title: "Students' catalogue — ille",
-  },
-  {
     path: 'models/members',
     loadComponent: () =>
       import('./pages/models/students-catalogue.component').then((m) => m.StudentsCatalogueComponent),
-    data: { categoryId: 'members', heading: 'Members', noun: 'members' },
+    data: { categoryId: 'students', heading: 'Members', noun: 'members' },
     title: 'Members — ille',
   },
+  // Old Students' catalogue link → Members.
+  { path: 'models/students', redirectTo: 'models/members' },
   {
     path: 'models/:branch/:category',
     loadComponent: () => import('./pages/models/models.component').then((m) => m.ModelsComponent),

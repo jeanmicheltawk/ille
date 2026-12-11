@@ -229,7 +229,7 @@ async function seedCategories(client) {
     const seedCategories = [
       ['women', 'Women', 0, true],
       ['men', 'Men', 2, true],
-      ['students', "Students' catalogue", 50, true],
+      ['students', 'Members', 50, true],
     ];
     for (const [id, name, sortOrder, published] of seedCategories) {
       await client.query(
@@ -241,11 +241,24 @@ async function seedCategories(client) {
     return;
   }
 
-  // Existing DBs: ensure the reserved Students' catalogue row exists.
+  // Existing DBs: ensure the reserved Members row exists (internal id 'students').
   await client.query(
     `INSERT INTO model_categories (id, name, "sortOrder", published)
      VALUES ('students', $1, 50, TRUE)
      ON CONFLICT (id) DO NOTHING`,
+    ['Members'],
+  );
+  // Members = students: drop any separate, unused admin-made "Members" category
+  // and rename the old "Students' catalogue" label to "Members".
+  await client.query(
+    `DELETE FROM model_categories c
+      WHERE c.id <> 'students'
+        AND (c.id = 'members' OR LOWER(TRIM(c.name)) = 'members')
+        AND NOT EXISTS (SELECT 1 FROM models m WHERE m.category = c.id)`,
+  );
+  await client.query(
+    `UPDATE model_categories SET name = 'Members'
+      WHERE id = 'students' AND name = $1`,
     ["Students' catalogue"],
   );
 }

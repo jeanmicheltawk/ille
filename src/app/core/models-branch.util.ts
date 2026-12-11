@@ -2,15 +2,21 @@ import { ModelCategory, ModelsBranch } from './models.types';
 
 export const MODELS_BRANCH_KEY = 'ille_models_branch';
 
-/** Reserved home-page catalogue; models keep men/women branch but use this category. */
+/**
+ * Reserved "Members" catalogue (home page + /models/members, men and women mixed).
+ * Internal id stays 'students' so existing profiles keep their category; shown everywhere as "Members".
+ */
 export const STUDENTS_CATEGORY_ID = 'students';
 
-export const STUDENTS_CATEGORY_NAME = "Students' catalogue";
+export const STUDENTS_CATEGORY_NAME = 'Members';
 
-/** Members: one page at /models/members with men and women mixed (each keeps its branch). */
-export const MEMBERS_CATEGORY_ID = 'members';
+/** Members and students are the same group. */
+export const MEMBERS_CATEGORY_ID = STUDENTS_CATEGORY_ID;
 
-export const MEMBERS_CATEGORY_NAME = 'Members';
+export const MEMBERS_CATEGORY_NAME = STUDENTS_CATEGORY_NAME;
+
+/** Public URL segment for the Members page. */
+export const MEMBERS_URL_SEGMENT = 'members';
 
 export function setModelsBranch(branch: ModelsBranch): void {
   sessionStorage.setItem(MODELS_BRANCH_KEY, branch);
@@ -33,13 +39,9 @@ export function isStudentsCategory(id: string | null | undefined): boolean {
   return id === STUDENTS_CATEGORY_ID;
 }
 
+/** True for the Members catalogue (also accepts the URL segment 'members'). */
 export function isMembersCategory(id: string | null | undefined): boolean {
-  return id === MEMBERS_CATEGORY_ID;
-}
-
-/** Categories that have their own mixed (men + women) page instead of living under a division. */
-export function isMixedCategory(id: string | null | undefined): boolean {
-  return isStudentsCategory(id) || isMembersCategory(id);
+  return id === MEMBERS_CATEGORY_ID || id === MEMBERS_URL_SEGMENT;
 }
 
 /** Navigation tabs that are sub-categories only (not men/women or students). */
@@ -60,12 +62,12 @@ export function modelsCategoryLink(branch: ModelsBranch, categoryId: string): st
   return ['/models', branch, categoryId];
 }
 
-export function modelsStudentsLink(): string[] {
-  return ['/models', STUDENTS_CATEGORY_ID];
+export function modelsMembersLink(): string[] {
+  return ['/models', MEMBERS_URL_SEGMENT];
 }
 
-export function modelsMembersLink(): string[] {
-  return ['/models', MEMBERS_CATEGORY_ID];
+export function modelsStudentsLink(): string[] {
+  return modelsMembersLink();
 }
 
 export function modelsBackLink(branch?: ModelsBranch | null): string[] {

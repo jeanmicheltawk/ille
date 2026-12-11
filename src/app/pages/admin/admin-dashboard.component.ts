@@ -48,7 +48,6 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
 
       <nav class="dash__tabs">
         <button [class.on]="tab==='models'" (click)="setTab('models')">Models ({{ mainModels.length }})</button>
-        <button [class.on]="tab==='students'" (click)="setTab('students')">Students ({{ studentModels.length }})</button>
         <button [class.on]="tab==='members'" (click)="setTab('members')">Members ({{ memberModels.length }})</button>
         <button [class.on]="tab==='categories'" (click)="setTab('categories')">Categories ({{ categories.length }})</button>
         <button [class.on]="tab==='apps'" (click)="setTab('apps')">Applications ({{ apps.length }})</button>
@@ -62,14 +61,13 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
         {{ actionMessage }}
       </p>
 
-      <!-- MODELS / STUDENTS / MEMBERS — each tab lists only its own profiles -->
-      <section *ngIf="tab==='models' || tab==='students' || tab==='members'">
+      <!-- MODELS / MEMBERS — each tab lists only its own profiles -->
+      <section *ngIf="tab==='models' || tab==='members'">
         <div class="models-head">
           <h3>{{ listTitle }} ({{ listModels.length }})</h3>
           <div class="models-head__actions">
             <button *ngIf="tab==='models'" type="button" class="btn" (click)="openAddModel()">Add a model</button>
-            <button *ngIf="tab==='students'" type="button" class="btn" (click)="openAddQuick('student')">Add student</button>
-            <button *ngIf="tab==='members'" type="button" class="btn" (click)="openAddQuick('member')">Add member</button>
+            <button *ngIf="tab==='members'" type="button" class="btn" (click)="openAddQuick()">Add member</button>
           </div>
         </div>
 
@@ -790,7 +788,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
 export class AdminDashboardComponent implements OnInit {
   @ViewChildren('mediaUpload') mediaUploads!: QueryList<FileUploadComponent>;
 
-  tab: 'models' | 'students' | 'members' | 'categories' | 'apps' | 'bookings' | 'subscribers' | 'services' | 'forms' = 'models';
+  tab: 'models' | 'members' | 'categories' | 'apps' | 'bookings' | 'subscribers' | 'services' | 'forms' = 'models';
   appsSubTab: 'list' | 'form' = 'list';
   bookingsSubTab: 'list' | 'form' = 'list';
   models: Model[] = [];
@@ -805,7 +803,7 @@ export class AdminDashboardComponent implements OnInit {
   viewingForm: FormRecord | null = null;
   modelModalOpen = false;
   /** Which short form is open (mandatory fields + optional measurements), or null for the full model form. */
-  quickKind: 'student' | 'member' | null = null;
+  quickKind: 'member' | null = null;
 
   get memberMode(): boolean {
     return this.quickKind !== null;
@@ -838,7 +836,7 @@ export class AdminDashboardComponent implements OnInit {
 
   async setTab(tab: typeof this.tab) {
     this.tab = tab;
-    if (tab === 'models' || tab === 'students' || tab === 'members' || tab === 'categories') {
+    if (tab === 'models' || tab === 'members' || tab === 'categories') {
       await this.refreshCategories();
     }
   }
@@ -884,37 +882,22 @@ export class AdminDashboardComponent implements OnInit {
     this.modelModalOpen = true;
   }
 
-  /** The "Members" category, matched by id or by name (created by the admin). */
-  private get membersCategory(): ModelCategory | undefined {
-    return this.categories.find(
-      (c) => c.id === 'members' || c.name.trim().toLowerCase() === 'members',
-    );
+  /** Members = the built-in catalogue (internal category id 'students'). */
+  private isMember(m: Model): boolean {
+    return m.category === STUDENTS_CATEGORY_ID;
   }
 
-  /** Category id for each short-form kind ('students' is built in; Members is created by the admin). */
-  private quickCategoryId(kind: 'student' | 'member'): string | undefined {
-    return kind === 'student' ? STUDENTS_CATEGORY_ID : this.membersCategory?.id;
+  private quickKindFor(m: Model): 'member' | null {
+    return this.isMember(m) ? 'member' : null;
   }
 
-  private quickKindFor(m: Model): 'student' | 'member' | null {
-    if (m.category === STUDENTS_CATEGORY_ID) return 'student';
-    const membersId = this.membersCategory?.id;
-    if (membersId && m.category === membersId) return 'member';
-    return null;
-  }
-
-  async openAddQuick(kind: 'student' | 'member') {
+  async openAddQuick() {
     await this.refreshCategories();
-    const categoryId = this.quickCategoryId(kind);
-    if (!categoryId) {
-      this.setActionMessage('Create a "Members" category in the Categories tab first.', 'error');
-      return;
-    }
     this.clearFormErrors();
     this.resetEditor();
-    this.editing.category = categoryId;
+    this.editing.category = STUDENTS_CATEGORY_ID;
     this.notifySubscribers = false;
-    this.quickKind = kind;
+    this.quickKind = 'member';
     this.modelModalOpen = true;
   }
 
@@ -922,22 +905,16 @@ export class AdminDashboardComponent implements OnInit {
     return this.models.filter((m) => !this.quickKindFor(m));
   }
 
-  get studentModels(): Model[] {
-    return this.models.filter((m) => this.quickKindFor(m) === 'student');
-  }
-
   get memberModels(): Model[] {
     return this.models.filter((m) => this.quickKindFor(m) === 'member');
   }
 
   get listModels(): Model[] {
-    if (this.tab === 'students') return this.studentModels;
     if (this.tab === 'members') return this.memberModels;
     return this.mainModels;
   }
 
   get listTitle(): string {
-    if (this.tab === 'students') return 'Students';
     if (this.tab === 'members') return 'Members';
     return 'Models';
   }
