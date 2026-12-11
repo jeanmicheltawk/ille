@@ -3,14 +3,13 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ModelsService } from '../../core/models.service';
 import { CategoriesService } from '../../core/categories.service';
-import { isMemberModel, isStudentModel, modelStats, ModelStat, normalizeModelCategory } from '../../core/model.util';
+import { isMemberModel, modelStats, ModelStat, normalizeModelCategory } from '../../core/model.util';
 import { Model, ModelCategory, ModelsBranch } from '../../core/models.types';
 import { MediaUrlPipe } from '../../shared/media-url.pipe';
 import {
   isBranchCategory,
   isBranchTab,
   isMembersCategory,
-  isStudentsCategory,
   MEMBERS_CATEGORY_ID,
   modelsCategoryLink,
   modelsMembersLink,
@@ -298,10 +297,10 @@ export class ModelsComponent implements OnInit {
   get tabCategories(): ModelCategory[] {
     const base =
       this.branch === 'men'
-        ? this.categories.filter((c) => c.id !== 'women' && !isStudentsCategory(c.id))
+        ? this.categories.filter((c) => c.id !== 'women')
         : this.branch === 'women'
-          ? this.categories.filter((c) => c.id !== 'men' && !isStudentsCategory(c.id))
-          : this.categories.filter((c) => !isStudentsCategory(c.id));
+          ? this.categories.filter((c) => c.id !== 'men')
+          : this.categories;
 
     return base.filter(
       (c) =>
@@ -339,12 +338,6 @@ export class ModelsComponent implements OnInit {
     if (!this.branch) return;
 
     this.loading = true;
-    if (isStudentsCategory(this.subCategory)) {
-      this.loading = false;
-      await this.router.navigate(['/models', 'students'], { replaceUrl: true });
-      return;
-    }
-
     if (isMembersCategory(this.subCategory)) {
       // Members live on one mixed page: /models/members.
       this.loading = false;
@@ -357,7 +350,7 @@ export class ModelsComponent implements OnInit {
       this.models.list({ category: MEMBERS_CATEGORY_ID }),
     ]);
     this.hasMembers = members.length > 0;
-    const branchModels = branchList.filter((m) => !isStudentModel(m) && !isMemberModel(m));
+    const branchModels = branchList.filter((m) => !isMemberModel(m));
 
     this.categoriesWithModels = new Set(
       branchModels.map((m) => normalizeModelCategory(m)).filter(Boolean),

@@ -9,7 +9,7 @@ import { AuthService } from '../../core/auth.service';
 import { ApiService } from '../../core/api.service';
 import { Booking, Model, ModelApplication, ModelCategory } from '../../core/models.types';
 import { digitalsNameSlug } from '../../core/model.util';
-import { isBranchCategory, modelCategoryOptions } from '../../core/models-branch.util';
+import { isBranchCategory, modelCategoryOptions, STUDENTS_CATEGORY_ID } from '../../core/models-branch.util';
 import {
   applicationToRecord,
   bookingToRecord,
@@ -47,7 +47,8 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
       </div>
 
       <nav class="dash__tabs">
-        <button [class.on]="tab==='models'" (click)="setTab('models')">Models ({{ models.length }})</button>
+        <button [class.on]="tab==='models'" (click)="setTab('models')">Models ({{ mainModels.length }})</button>
+        <button [class.on]="tab==='members'" (click)="setTab('members')">Members ({{ memberModels.length }})</button>
         <button [class.on]="tab==='categories'" (click)="setTab('categories')">Categories ({{ categories.length }})</button>
         <button [class.on]="tab==='apps'" (click)="setTab('apps')">Applications ({{ apps.length }})</button>
         <button [class.on]="tab==='bookings'" (click)="setTab('bookings')">Bookings ({{ bookings.length }})</button>
@@ -60,25 +61,35 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
         {{ actionMessage }}
       </p>
 
-      <!-- MODELS -->
-      <section *ngIf="tab==='models'">
+      <!-- MODELS / MEMBERS — each tab lists only its own profiles -->
+      <section *ngIf="tab==='models' || tab==='members'">
         <div class="models-head">
-          <h3>Models ({{ models.length }})</h3>
+          <h3>{{ listTitle }} ({{ listModels.length }})</h3>
           <div class="models-head__actions">
-            <button type="button" class="btn" (click)="openAddModel()">Add a model</button>
-            <button type="button" class="btn" (click)="openAddMember()">Add member</button>
+            <button *ngIf="tab==='models'" type="button" class="btn" (click)="openAddModel()">Add a model</button>
+            <button *ngIf="tab==='members'" type="button" class="btn" (click)="openAddQuick()">Add member</button>
           </div>
         </div>
 
-        <table class="tbl">
-          <thead><tr><th>Name</th><th>Division</th><th>Category</th><th>City</th><th>Out of town</th><th>Published</th><th></th></tr></thead>
+        <table class="tbl" *ngIf="listModels.length; else emptyList">
+          <thead>
+            <tr>
+              <th>Name</th><th>Division</th>
+              <th *ngIf="tab==='models'">Category</th>
+              <th *ngIf="tab==='models'">City</th>
+              <th *ngIf="tab==='models'">Out of town</th>
+              <th *ngIf="tab!=='models'">Height</th>
+              <th>Published</th><th></th>
+            </tr>
+          </thead>
           <tbody>
-            <tr *ngFor="let m of models">
+            <tr *ngFor="let m of listModels">
               <td>{{ m.name }}</td>
               <td>{{ branchName(m.branch) }}</td>
-              <td>{{ modelCategoryLabel(m) }}</td>
-              <td>{{ m.city || '—' }}</td>
-              <td>{{ m.outOfTown ? 'Yes' : '—' }}</td>
+              <td *ngIf="tab==='models'">{{ modelCategoryLabel(m) }}</td>
+              <td *ngIf="tab==='models'">{{ m.city || '—' }}</td>
+              <td *ngIf="tab==='models'">{{ m.outOfTown ? 'Yes' : '—' }}</td>
+              <td *ngIf="tab!=='models'">{{ m.height ? m.height + ' cm' : '—' }}</td>
               <td>{{ m.published ? 'Yes' : 'Hidden' }}</td>
               <td class="row-actions">
                 <button type="button" (click)="edit(m)">Edit</button>
@@ -87,6 +98,9 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
             </tr>
           </tbody>
         </table>
+        <ng-template #emptyList>
+          <p class="hint">No {{ listTitle.toLowerCase() }} yet.</p>
+        </ng-template>
       </section>
 
       <!-- CATEGORIES -->
@@ -243,7 +257,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
       <div class="model-modal-backdrop" *ngIf="modelModalOpen" (click)="closeModelModal()">
         <form class="model-modal" role="dialog" aria-modal="true" (ngSubmit)="save()" (click)="$event.stopPropagation()">
           <div class="model-modal__head">
-            <h3>{{ memberMode ? 'Add member' : (editing.id ? 'Edit model' : 'Add a model') }}</h3>
+            <h3>{{ modalTitle }}</h3>
             <button type="button" class="model-modal__close" (click)="closeModelModal()" aria-label="Close">×</button>
           </div>
 
@@ -300,7 +314,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
           </ng-container>
 
           <!-- TWINS: two sets of measurements + two Instagram accounts -->
-          <ng-container *ngIf="!memberMode && editing.isTwin">
+          <ng-container *ngIf="editing.isTwin">
             <p class="section-label">Twin 1</p>
             <div class="grid3">
               <div class="field"><label>Name</label><input name="twinName1" [(ngModel)]="editing.twinName1" placeholder="First twin's name" /></div>
@@ -426,7 +440,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
           <p class="form-error form-error--actions" *ngIf="formError">{{ formError }}</p>
 
           <div class="editor__actions">
-            <button class="btn" type="submit">{{ memberMode ? 'Add member' : (editing.id ? 'Save changes' : 'Add model') }}</button>
+            <button class="btn" type="submit">{{ submitLabel }}</button>
             <button class="btn btn--ghost" type="button" (click)="closeModelModal()">Cancel</button>
           </div>
         </form>
@@ -774,7 +788,7 @@ import { FormEntryValueComponent } from '../../shared/form-entry-value.component
 export class AdminDashboardComponent implements OnInit {
   @ViewChildren('mediaUpload') mediaUploads!: QueryList<FileUploadComponent>;
 
-  tab: 'models' | 'categories' | 'apps' | 'bookings' | 'subscribers' | 'services' | 'forms' = 'models';
+  tab: 'models' | 'members' | 'categories' | 'apps' | 'bookings' | 'subscribers' | 'services' | 'forms' = 'models';
   appsSubTab: 'list' | 'form' = 'list';
   bookingsSubTab: 'list' | 'form' = 'list';
   models: Model[] = [];
@@ -788,8 +802,12 @@ export class AdminDashboardComponent implements OnInit {
   configured = false;
   viewingForm: FormRecord | null = null;
   modelModalOpen = false;
-  /** True while the short "Add member" form is open (mandatory fields only). */
-  memberMode = false;
+  /** Which short form is open (mandatory fields + optional measurements), or null for the full model form. */
+  quickKind: 'member' | null = null;
+
+  get memberMode(): boolean {
+    return this.quickKind !== null;
+  }
   formError = '';
   fieldErrors: Record<string, string> = {};
   actionMessage = '';
@@ -818,7 +836,7 @@ export class AdminDashboardComponent implements OnInit {
 
   async setTab(tab: typeof this.tab) {
     this.tab = tab;
-    if (tab === 'models' || tab === 'categories') {
+    if (tab === 'models' || tab === 'members' || tab === 'categories') {
       await this.refreshCategories();
     }
   }
@@ -860,36 +878,63 @@ export class AdminDashboardComponent implements OnInit {
     await this.refreshCategories();
     this.clearFormErrors();
     this.resetEditor();
-    this.memberMode = false;
+    this.quickKind = null;
     this.modelModalOpen = true;
   }
 
-  /** The "Members" category, matched by id or by name (created by the admin). */
-  private get membersCategory(): ModelCategory | undefined {
-    return this.categories.find(
-      (c) => c.id === 'members' || c.name.trim().toLowerCase() === 'members',
-    );
+  /** Members = the built-in catalogue (internal category id 'students'). */
+  private isMember(m: Model): boolean {
+    return m.category === STUDENTS_CATEGORY_ID;
   }
 
-  async openAddMember() {
+  private quickKindFor(m: Model): 'member' | null {
+    return this.isMember(m) ? 'member' : null;
+  }
+
+  async openAddQuick() {
     await this.refreshCategories();
-    const members = this.membersCategory;
-    if (!members) {
-      this.setActionMessage('Create a "Members" category in the Categories tab first.', 'error');
-      return;
-    }
     this.clearFormErrors();
     this.resetEditor();
-    this.editing.category = members.id;
+    this.editing.category = STUDENTS_CATEGORY_ID;
     this.notifySubscribers = false;
-    this.memberMode = true;
+    this.quickKind = 'member';
     this.modelModalOpen = true;
+  }
+
+  get mainModels(): Model[] {
+    return this.models.filter((m) => !this.quickKindFor(m));
+  }
+
+  get memberModels(): Model[] {
+    return this.models.filter((m) => this.quickKindFor(m) === 'member');
+  }
+
+  get listModels(): Model[] {
+    if (this.tab === 'members') return this.memberModels;
+    return this.mainModels;
+  }
+
+  get listTitle(): string {
+    if (this.tab === 'members') return 'Members';
+    return 'Models';
+  }
+
+  private get kindNoun(): string {
+    return this.quickKind ?? 'model';
+  }
+
+  get modalTitle(): string {
+    return `${this.editing.id ? 'Edit' : 'Add'} ${this.kindNoun}`.replace(/^Add model$/, 'Add a model');
+  }
+
+  get submitLabel(): string {
+    return this.editing.id ? 'Save changes' : `Add ${this.kindNoun}`;
   }
 
   async edit(m: Model) {
     await this.refreshCategories();
     this.clearFormErrors();
-    this.memberMode = false;
+    this.quickKind = this.quickKindFor(m);
     const branch = m.branch ?? (m.category === 'men' ? 'men' : 'women');
     const category = !m.category || m.category === 'men' || m.category === 'women' ? '' : m.category;
     this.editing = { ...m, branch, category, digitals: m.digitals || [], gallery: m.gallery || [] };
@@ -898,7 +943,7 @@ export class AdminDashboardComponent implements OnInit {
 
   closeModelModal() {
     this.modelModalOpen = false;
-    this.memberMode = false;
+    this.quickKind = null;
     this.clearFormErrors();
     this.resetEditor();
   }
@@ -994,10 +1039,8 @@ export class AdminDashboardComponent implements OnInit {
     }
 
     const isEdit = !!this.editing.id;
-    const isMember = this.memberMode;
-    const actionLabel = isMember
-      ? 'add this member'
-      : isEdit ? 'save changes to this model' : 'add this model';
+    const noun = this.kindNoun;
+    const actionLabel = isEdit ? `save changes to this ${noun}` : `add this ${noun}`;
     if (!confirm(`Are you sure you want to ${actionLabel}?`)) return;
 
     try {
@@ -1029,9 +1072,8 @@ export class AdminDashboardComponent implements OnInit {
       }
       this.closeModelModal();
       await this.refresh();
-      const base = isMember
-        ? 'Member added successfully.'
-        : isEdit ? 'Model updated successfully.' : 'Model added successfully.';
+      const nounCap = noun.charAt(0).toUpperCase() + noun.slice(1);
+      const base = `${nounCap} ${isEdit ? 'updated' : 'added'} successfully.`;
       const note = skippedMedia.length
         ? ` Skipped failed media: ${skippedMedia.join(', ')}.`
         : '';

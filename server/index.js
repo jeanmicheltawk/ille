@@ -363,7 +363,7 @@ app.get('/api/models', async (req, res) => {
       sql += ` AND category = $${params.length}`;
     }
   } else if (branch === 'men' || branch === 'women') {
-    // Women/Men grids never include Students' catalogue or Members (they have their own mixed pages).
+    // Women/Men grids never include Members (internal id 'students'); they have their own mixed page.
     sql += " AND COALESCE(category, '') NOT IN ('students', 'members')";
   }
   sql += ' ORDER BY name';

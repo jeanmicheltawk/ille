@@ -61,14 +61,14 @@ export function normalizeModelCategory(model: Pick<Model, 'category'>): string {
   return category === 'men' || category === 'women' ? '' : category;
 }
 
-/** Students belong only on /models/students, not on Women/Men main rosters. */
+/** Members (internal category 'students') belong only on /models/members, not on Women/Men pages. */
 export function isStudentModel(model: Pick<Model, 'category'>): boolean {
   return normalizeModelCategory(model) === 'students';
 }
 
-/** Members belong only on /models/members, not on Women/Men pages. */
+/** Same group as students. */
 export function isMemberModel(model: Pick<Model, 'category'>): boolean {
-  return normalizeModelCategory(model) === 'members';
+  return isStudentModel(model);
 }
 
 export function normalizeModelBranch(model: Pick<Model, 'branch' | 'category'>): ModelsBranch {
