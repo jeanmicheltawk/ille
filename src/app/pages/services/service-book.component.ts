@@ -84,8 +84,9 @@ import { normalizeFormFields } from '../../core/form-field.util';
                     required
                   ></textarea>
 
+                  <p *ngIf="field.type === 'dropdown' && longPlaceholder(field)" class="book__select-note">{{ field.placeholder }}</p>
                   <select *ngIf="field.type === 'dropdown'" [name]="field.id" [(ngModel)]="values[field.id]" required>
-                    <option value="">{{ field.placeholder || 'Select…' }}</option>
+                    <option value="">{{ selectPrompt(field) }}</option>
                     <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
                   </select>
 
@@ -156,7 +157,9 @@ import { normalizeFormFields } from '../../core/form-field.util';
       flex-direction: row;
       gap: 28px;
     }
-    .book__field { flex: 1; }
+    .book__field { flex: 1; min-width: 0; }
+    .book__field select { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+    .book__select-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.6); }
     .book__field label {
       display: block;
       font-size: 10px;
@@ -321,5 +324,15 @@ export class ServiceBookComponent implements OnInit {
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Short placeholders sit inside the dropdown; long ones become a note above it. */
+  longPlaceholder(field: { placeholder?: string }): boolean {
+    return (field.placeholder || '').trim().length > 40;
+  }
+
+  selectPrompt(field: { placeholder?: string }): string {
+    const ph = (field.placeholder || '').trim();
+    return ph && !this.longPlaceholder(field) ? ph : 'Select…';
   }
 }
