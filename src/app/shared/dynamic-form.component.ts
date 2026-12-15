@@ -96,8 +96,9 @@ import { groupFormFields, normalizeFormFields } from '../core/form-field.util';
                 [required]="!!field.required"
               ></textarea>
 
+              <p *ngIf="field.type === 'dropdown' && longPlaceholder(field)" class="dyn-form__select-note">{{ field.placeholder }}</p>
               <select *ngIf="field.type === 'dropdown'" [name]="field.id" [(ngModel)]="values[field.id]" [required]="!!field.required">
-                <option value="">{{ field.placeholder || 'Select…' }}</option>
+                <option value="">{{ selectPrompt(field) }}</option>
                 <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
               </select>
 
@@ -126,7 +127,9 @@ import { groupFormFields, normalizeFormFields } from '../core/form-field.util';
     .dyn-form { padding-top: 8px; }
     .dyn-form__row { display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px; }
     .dyn-form__row--half { grid-template-columns: 1fr 1fr; }
-    .dyn-form__field { display: flex; flex-direction: column; gap: 8px; }
+    .dyn-form__field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .dyn-form__field select { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+    .dyn-form__select-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
     .dyn-form__info {
       padding: 14px 0;
       border-top: 1px solid var(--line);
@@ -277,5 +280,15 @@ export class DynamicFormComponent implements OnChanges {
       if (file) filePayload[key] = file;
     }
     this.submitted.emit({ values: payload, files: filePayload });
+  }
+
+  /** Short placeholders sit inside the dropdown; long ones become a note above it. */
+  longPlaceholder(field: { placeholder?: string }): boolean {
+    return (field.placeholder || '').trim().length > 40;
+  }
+
+  selectPrompt(field: { placeholder?: string }): string {
+    const ph = (field.placeholder || '').trim();
+    return ph && !this.longPlaceholder(field) ? ph : 'Select…';
   }
 }
