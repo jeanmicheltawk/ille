@@ -53,6 +53,7 @@ import { normalizeFormFields } from '../../core/form-field.util';
                     type="email"
                     [name]="field.id"
                     [(ngModel)]="values[field.id]"
+                    [placeholder]="field.placeholder || ''"
                     required
                   />
 
@@ -69,7 +70,7 @@ import { normalizeFormFields } from '../../core/form-field.util';
                       type="tel"
                       [name]="field.id"
                       [(ngModel)]="values[field.id]"
-                      placeholder="Phone number"
+                      [placeholder]="field.placeholder || 'Phone number'"
                       required
                     />
                   </div>
@@ -79,11 +80,12 @@ import { normalizeFormFields } from '../../core/form-field.util';
                     [name]="field.id"
                     rows="4"
                     [(ngModel)]="values[field.id]"
+                    [placeholder]="field.placeholder || ''"
                     required
                   ></textarea>
 
                   <select *ngIf="field.type === 'dropdown'" [name]="field.id" [(ngModel)]="values[field.id]" required>
-                    <option value="">Select…</option>
+                    <option value="">{{ field.placeholder || 'Select…' }}</option>
                     <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
                   </select>
 
