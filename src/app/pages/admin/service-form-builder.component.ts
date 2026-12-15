@@ -106,7 +106,7 @@ interface QuickField {
                 </select>
               </div>
 
-              <div class="field" *ngIf="f.type !== 'info'">
+              <div class="field" *ngIf="hasPlaceholder(f.type)">
                 <label>Placeholder <span class="tip">Optional hint inside the field</span></label>
                 <input [(ngModel)]="f.placeholder" [name]="'ph' + f.id" />
               </div>
@@ -382,6 +382,11 @@ export class ServiceFormBuilderComponent {
 
   toggle(id: string) {
     this.expandedId = this.expandedId === id ? null : id;
+  }
+
+  /** Types whose input can show a placeholder (date/time pickers, choices, photos and info can't). */
+  hasPlaceholder(type: ServiceFormField['type']): boolean {
+    return ['text', 'email', 'phone', 'number', 'textarea', 'dropdown'].includes(type);
   }
 
   onTypeChange(f: ServiceFormField) {
