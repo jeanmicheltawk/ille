@@ -5,6 +5,7 @@ const nodemailer = require('nodemailer');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { isGraphConfigured, sendViaGraph, verifyGraph } = require('./graphMail');
 
 const FROM = process.env.NEWSLETTER_FROM || 'bookings@ille.co';
 // Inbox that receives each public form (not the confirmation sent back to the visitor).
@@ -25,7 +26,7 @@ const LOGO_PATH = path.join(__dirname, 'assets', 'ille-logo-black.png');
 
 const transporters = { bookings: null, info: null };
 
-function isConfigured(account = 'bookings') {
+function isSmtpConfigured(account = 'bookings') {
   if (account === 'info') {
     return !!(
       (process.env.INFO_SMTP_HOST || process.env.SMTP_HOST) &&
@@ -34,6 +35,11 @@ function isConfigured(account = 'bookings') {
     );
   }
   return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+// Mail can go out via Microsoft Graph (preferred) or SMTP (legacy fallback).
+function isConfigured(account = 'bookings') {
+  return isGraphConfigured() || isSmtpConfigured(account);
 }
 
 function siteUrl() {
@@ -66,7 +72,7 @@ function smtpConfig(account = 'bookings') {
 }
 
 function getTransporter(account = 'bookings') {
-  if (!isConfigured(account)) {
+  if (!isSmtpConfigured(account)) {
     console.log(`[email] SMTP not configured for ${account}`);
     return null;
   }
@@ -209,6 +215,34 @@ async function sendMailOnce(account, { to, subject, html, text, fromOverride = n
 async function sendMail({ to, subject, html, text, account = 'bookings' }) {
   const payload = { to, subject, html, text };
 
+  // Preferred path: Microsoft Graph (OAuth app, no mailbox password, not
+  // affected by Exchange Online retiring SMTP basic auth).
+  if (isGraphConfigured()) {
+    const from = account === 'info' ? INFO_FROM : FROM;
+    try {
+      const logo = logoAttachment();
+      return await sendViaGraph({
+        from,
+        to,
+        replyTo: from,
+        subject,
+        html,
+        text,
+        attachments: logo ? [logo] : [],
+      });
+    } catch (err) {
+      console.error('[email] GRAPH SEND FAILED', {
+        to,
+        from,
+        status: err.status,
+        code: err.code,
+        message: err.message,
+      });
+      if (!isSmtpConfigured(account)) throw err;
+      console.warn('[email] falling back to SMTP for', to);
+    }
+  }
+
   if (account !== 'info') {
     return sendMailOnce(account, payload);
   }
@@ -230,7 +264,7 @@ async function sendMail({ to, subject, html, text, account = 'bookings' }) {
   }
 
   // Attempt 2: login as bookings, but keep From = info@ille.co
-  if (!isConfigured('bookings')) {
+  if (!isSmtpConfigured('bookings')) {
     throw new Error('info@ille.co SMTP failed and bookings SMTP is not configured');
   }
 
@@ -254,7 +288,8 @@ async function sendMail({ to, subject, html, text, account = 'bookings' }) {
 }
 
 async function verifyInfoSmtp() {
-  if (!isConfigured('info')) {
+  if (isGraphConfigured()) return verifyGraph();
+  if (!isSmtpConfigured('info')) {
     return { ok: false, reason: 'not_configured' };
   }
   try {
